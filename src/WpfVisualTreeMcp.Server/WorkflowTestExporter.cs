@@ -1,3 +1,4 @@
+using WpfVisualTreeMcp.Automation;
 using WpfVisualTreeMcp.Shared;
 using WpfVisualTreeMcp.Shared.Ipc;
 using WpfVisualTreeMcp.Shared.Models;
@@ -10,10 +11,11 @@ public static class WorkflowTestExporter
     {
         if (state.Active) throw new InvalidOperationException("Stop recording before exporting.");
         if (state.Workflow == null) throw new InvalidOperationException("No recorded workflow to export.");
+        if (format == "cs") return new() { ["Replay.cs"] = CSharpWorkflowScriptExporter.Export(state.Workflow) };
         WorkflowCodec.Validate(state.Workflow);
         var files = new Dictionary<string, string> { ["workflow.json"] = IpcSerializer.Serialize(state.Workflow) };
         if (format == "json") return files;
-        if (format != "xunit") throw new ArgumentException("Export format must be xunit or json.");
+        if (format != "xunit") throw new ArgumentException("Export format must be xunit, json or cs.");
         files["RecordedWorkflow.Tests.csproj"] = ProjectTemplate;
         files["WorkflowTests.cs"] = TestTemplate;
         files["README.md"] = ReadmeTemplate;

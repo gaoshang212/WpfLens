@@ -211,6 +211,11 @@ await app.StopRecordingAsync();
 var files = await app.ExportTestAsync(); // filename -> file contents; write to a new directory
 ```
 
+For a single editable C# file, use `(await app.ExportTestAsync("cs"))["Replay.cs"]`
+after stopping. Save the source as `Replay.cs`, set `WPF_TEST_APP` to the target
+executable path, and run `dotnet run --file Replay.cs` with .NET SDK 10 or later.
+The script launches the app, executes the recorded SDK calls and closes it after replay.
+
 Exported xUnit tests reference this package, start a fresh app using `WPF_TEST_APP`,
 attach, replay and terminate only that test-owned process. C# property waits and
 custom predicates run in the test process and are not serialized into recordings;

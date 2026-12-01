@@ -237,11 +237,11 @@ COMMANDS
   attach        --pid|--process [--auto-inject]
   tree          --pid [--root H] [--depth N]
   report        --pid [--root H] [--max N] [--depth N] [--max-findings N]
-  record        start|stop|status|clear --pid [--name N]
+  record        start|stop|status|clear --pid [--name N] [--out Replay.cs on stop]
   get-recording --pid [--out workflow.json]
   assert        --pid (--handle H | --automation-id ID [--root H]) --property P --expected V
   replay        --pid --file workflow.json [--timeout MS]                  (changes app state)
-  export-test   --pid [--format xunit|json] [--out NEW_DIRECTORY]
+  export-test   --pid [--format xunit|json|cs] [--out PATH]
   props         --pid --handle H
   find          --pid [--automation-id ID] [--type T] [--name N] [--text S] [--visible-only] [--root H] [--max N] [--filter JSON]
   find-deep     --pid (--type T | --name N | --text S | --automation-id ID) [--visible-only] [--root H] [--filter JSON]
@@ -304,6 +304,7 @@ TYPICAL WORKFLOW
                       + "  Defaults: 500 elements, depth 25, 100 findings. Reports truncation.\n"
                       + "  Recent binding traces are process-wide history; state counts are not defects.",
         ["record"] = "record start|stop|status|clear --pid <id> [--name N]\n"
+                      + "  record stop --pid <id> --out Replay.cs saves the steps as an editable C# script.\n"
                       + "  Record sequential actions, finds, successful waits and assertions using stable selectors.\n"
                       + "  Storage lives in the target process. Stop/export before clear. Limit: 100 steps.",
         ["get-recording"] = "get-recording --pid <id> [--out workflow.json]\n"
@@ -315,9 +316,11 @@ TYPICAL WORKFLOW
                       + "  Resolve fresh selectors and execute sequentially. Stop recording first.\n"
                       + "  Exits 1 at the first failure, with its one-based step index. No rollback.\n"
                       + "  Include explicit waits/assertions; physical input requires an interactive desktop.",
-        ["export-test"] = "export-test --pid <id> [--format xunit|json] [--out NEW_DIRECTORY]\n"
+        ["export-test"] = "export-test --pid <id> [--format xunit|json|cs] [--out PATH]\n"
                       + "  Export a stopped recording. Default: xUnit project with workflow.json.\n"
-                      + "  Set WPF_TEST_APP and WPFINSPECT_PATH to absolute executable paths, then dotnet test.\n"
+                      + "  For cs, --out takes a new .cs file. Set WPF_TEST_APP, then use dotnet run --file Replay.cs (.NET SDK 10+).\n"
+                      + "  For xunit and json, --out takes a new or empty directory.\n"
+                      + "  For xunit, set WPF_TEST_APP and WPFINSPECT_PATH to absolute executable paths, then run dotnet test.\n"
                       + "  The generated test starts a fresh app and terminates only its own app after testing.",
         ["props"] = "props --pid <id> --handle <handle>\n  List the dependency properties of an element.",
         ["find"] = "find --pid <id> [--automation-id ID] [--type T] [--name N] [--text S] [--visible-only] [--root H] [--max N] [--filter JSON]\n"

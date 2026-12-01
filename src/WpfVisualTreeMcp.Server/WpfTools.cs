@@ -52,7 +52,7 @@ public class WpfTools
     public Task<ReplayResult> WpfReplay(RecordedWorkflow workflow, int timeout_ms = 120000) => _ipcBridge.ReplayAsync(workflow, timeout_ms);
 
     [McpServerTool]
-    [Description("Export a stopped recording as file-name/content pairs: xunit (default) produces a runnable .NET 8 test project plus workflow.json; json returns only workflow.json. Save these files to a new directory, set WPF_TEST_APP and WPFINSPECT_PATH, then dotnet test. Tests start a fresh app. Explicit recorded assertions verify outcomes.")]
+    [Description("Export a stopped recording as file-name/content pairs. The default xunit format returns a .NET 8 test project and workflow.json. The cs format returns Replay.cs with editable C# steps. The json format returns only workflow.json.")]
     public async Task<object> WpfExportTest(string format = "xunit")
     {
         try { return new { files = WorkflowTestExporter.Export(await _ipcBridge.RecordAsync("status"), format) }; }

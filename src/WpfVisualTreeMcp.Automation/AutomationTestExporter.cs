@@ -9,14 +9,12 @@ internal static class AutomationTestExporter
     internal static IReadOnlyDictionary<string, string> Export(RecordingState state, string format)
     {
         if (state.Active || state.Workflow == null) throw new InvalidOperationException("Stop a recording before exporting it.");
+        if (format == "cs") return new Dictionary<string, string> { ["Replay.cs"] = CSharpWorkflowScriptExporter.Export(state.Workflow) };
         WorkflowCodec.Validate(state.Workflow);
         var files = new Dictionary<string, string> { ["workflow.json"] = IpcSerializer.Serialize(state.Workflow) };
         if (format == "json") return files;
-        if (format != "xunit") throw new ArgumentException("Format must be json or xunit.");
-        var packageVersion = System.Reflection.CustomAttributeExtensions
-            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(WpfApplication).Assembly)!
-            .InformationalVersion.Split('+')[0];
-        files["RecordedWorkflow.Tests.csproj"] = ProjectTemplate.Replace("__SDK_VERSION__", packageVersion);
+        if (format != "xunit") throw new ArgumentException("Format must be xunit, json or cs.");
+        files["RecordedWorkflow.Tests.csproj"] = ProjectTemplate.Replace("__SDK_VERSION__", CSharpWorkflowScriptExporter.PackageVersion);
         files["RecordedWorkflowTest.cs"] = TestTemplate;
         return files;
     }
