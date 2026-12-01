@@ -1,4 +1,4 @@
-"""Record through MCP/CLI, export xUnit, and run it against a fresh sample app.
+"""Record through MCP/CLI and run the exported C# script and xUnit test in fresh apps.
 
 --gestures adds real desktop mouse/keyboard/touch; keep the desktop unlocked and
 input idle. Without it the test uses UI Automation and is suitable for CI.
@@ -12,6 +12,7 @@ import subprocess
 import time
 import uuid
 
+from test_automation_package import write_nuget_config
 from test_injection import McpClient, value
 
 
@@ -19,12 +20,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--server", type=Path, required=True)
     parser.add_argument("--sample", type=Path, required=True)
+    parser.add_argument("--packages", type=Path, help="Restore WpfLens.Automation from a local NuGet feed")
     parser.add_argument("--gestures", action="store_true")
     args = parser.parse_args()
     server, sample_path = args.server.resolve(), args.sample.resolve()
     work = Path(__file__).resolve().parents[1] / "TestResults" / ("workflow-" + uuid.uuid4().hex)
     work.mkdir(parents=True)
-    sample = subprocess.Popen([str(sample_path)])
+    environment = {**os.environ, "WPF_TEST_APP": str(sample_path)}
+    if args.packages is not None:
+        packages = args.packages.resolve()
+        if not any(packages.glob("WpfLens.Automation.*.nupkg")):
+            parser.error(f"No WpfLens.Automation package in {packages}")
+        write_nuget_config(work, packages, dependency_cache=None)
+        environment["RestoreConfigFile"] = str(work / "NuGet.Config")
+        environment["NUGET_PACKAGES"] = str(work / "nuget-cache")
+    sample = subprocess.Popen([str(sample_path)], env={**os.environ, "WPFLENS_MAX_REPLAY_TIMEOUT_MS": "300000"})
     client = None
 
     def cli(*arguments):
@@ -45,6 +55,10 @@ def main():
             for name, required in (("wpf_scroll", "delta"), ("wpf_touch_gesture", "gesture"), ("wpf_set_text", "text")):
                 assert required in schemas[name]["required"], name
             assert value(client.tool("wpf_attach", process_id=sample.pid, auto_inject=True))["success"]
+            probe = {"schemaVersion": 1, "steps": [{"action": "FindElements", "arguments": {"elementName": "ClearButton"}}]}
+            assert value(client.tool("wpf_replay", workflow=probe, timeout_ms=300000))["success"]
+            over_limit = client.tool("wpf_replay", workflow=probe, timeout_ms=300001)
+            assert over_limit.get("isError") and "300000" in over_limit["content"][0]["text"], over_limit
             invalid_cli = subprocess.run([str(server), "send-keys", "--pid", str(sample.pid), "--keys", "Enter", "--automation-id"],
                                          capture_output=True, text=True, encoding="utf-8", timeout=30)
             assert invalid_cli.returncode != 0 and "requires a value" in invalid_cli.stdout, invalid_cli.stdout
@@ -73,7 +87,7 @@ def main():
             assert client.tool("wpf_click_element", automation_id="form.clear", root_handle=username).get("isError")
             assert client.tool("wpf_click_element", automation_id="form.clear", element_handle=username).get("isError")
             assert client.tool("wpf_click_element", automation_id="form.clear", root_handle="stale_handle").get("isError")
-            text = "Workflow àé漢字 🎯 " + ("x" * 5000)
+            text = 'Workflow àé漢字 🎯 """ {name} C:\\Files ' + ("x" * 5000)
             tool("wpf_set_text", automation_id="user.name", text=text)
             tool("wpf_assert", automation_id="user.name", property_name="Text", expected_value=text)
             count = len(tool("wpf_get_recording")["workflow"]["steps"])
@@ -147,7 +161,9 @@ def main():
                         if gesture == "pinch": assert state["scale"] > 1.2, state
                         if gesture == "rotate": assert abs(state["rotation"]) > 15, state
 
-            state = tool("wpf_record", action="stop")
+            script = work / "Recorded workflow.cs"
+            assert Path(cli("record", "stop", "--out", str(script))["path"]) == script
+            state = tool("wpf_get_recording")
             workflow = state["workflow"]
             assert not state["active"]
             raw = json.dumps(workflow)
@@ -163,6 +179,15 @@ def main():
                 assert any(s["action"] == action and s.get("target", {}).get("automationId")
                            for s in workflow["steps"]), f"Missing recorded AutomationId for {action}"
             exported = tool("wpf_export_test", format="xunit")["files"]
+            source = tool("wpf_export_test", format="cs")["files"]
+            assert list(source) == ["Replay.cs"]
+            assert ".SetTextAsync(" in source["Replay.cs"] and ".ClickAsync(" in source["Replay.cs"]
+            assert "app.ReplayAsync(" not in source["Replay.cs"] and "new RecordedWorkflow" not in source["Replay.cs"]
+            copy_path = work / "Second export.cs"
+            cli("export-test", "--format", "cs", "--out", str(copy_path))
+            for exported_script in (script, copy_path):
+                with exported_script.open(encoding="utf-8-sig", newline="") as output:
+                    assert output.read() == source["Replay.cs"]
             project = work / "exported"
             written = cli("export-test", "--format", "xunit", "--out", str(project))
             assert set(written["files"]) == set(exported)
@@ -183,14 +208,16 @@ def main():
             client = None
         sample.terminate()
         sample.wait(timeout=10)
-        environment = os.environ.copy()
-        environment["WPF_TEST_APP"] = str(sample_path)
+        replay = subprocess.run(["dotnet", "run", "--file", str(script)], cwd=work, env=environment,
+                                capture_output=True, text=True, encoding="utf-8", timeout=240)
+        assert replay.returncode == 0 and "Replay completed." in replay.stdout, replay.stdout + replay.stderr
+
         environment["WPFINSPECT_PATH"] = str(server)
         result = subprocess.run(["dotnet", "test", str(project / "RecordedWorkflow.Tests.csproj"), "--verbosity", "minimal"],
                                 env=environment, capture_output=True, text=True, encoding="utf-8", timeout=240)
         (work / "exported-test.log").write_text(result.stdout + result.stderr, encoding="utf-8")
         assert result.returncode == 0, result.stdout + result.stderr
-        print(f"PASS: {len(workflow['steps'])} recorded steps; MCP/CLI export identical; invalid workflow rejected before actions; fresh-process xUnit round trip. Gestures={args.gestures}. Artifacts: {work}")
+        print(f"PASS: {len(workflow['steps'])} recorded steps; MCP/CLI export identical; invalid workflow rejected before actions; C# and xUnit replays passed. Gestures={args.gestures}. Artifacts: {work}")
     finally:
         if client:
             client.close()

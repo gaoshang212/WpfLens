@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using WpfVisualTreeMcp.Automation.Infrastructure;
+using WpfVisualTreeMcp.Shared.Ipc;
 using WpfVisualTreeMcp.Shared.Models;
 
 namespace WpfVisualTreeMcp.Automation;
@@ -153,7 +154,7 @@ public sealed partial class WpfApplication : IAsyncDisposable
         RunAsync(b => b.RecordAsync("status"), cancellationToken);
     public Task<RecordingState> ClearRecordingAsync(CancellationToken cancellationToken = default) =>
         RunAsync(b => b.RecordAsync("clear"), cancellationToken);
-    public Task<ReplayResult> ReplayAsync(RecordedWorkflow workflow, int timeoutMs = 120000, CancellationToken cancellationToken = default) =>
+    public Task<ReplayResult> ReplayAsync(RecordedWorkflow workflow, int timeoutMs = ReplayRequest.DefaultTimeoutMs, CancellationToken cancellationToken = default) =>
         RunAsync(b => b.ReplayAsync(workflow, timeoutMs), cancellationToken);
     public async Task<IReadOnlyDictionary<string, string>> ExportTestAsync(string format = "xunit", CancellationToken cancellationToken = default) =>
         AutomationTestExporter.Export(await GetRecordingAsync(cancellationToken).ConfigureAwait(false), format);

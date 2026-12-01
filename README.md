@@ -118,7 +118,7 @@ The MCP server exposes 39 tools through the same engine as the CLI. Browse the [
 ## C# test SDK
 
 ```powershell
-dotnet add package WpfLens.Automation --version 0.24.0
+dotnet add package WpfLens.Automation --version 0.25.0
 ```
 
 ```csharp
@@ -151,6 +151,27 @@ wpflens screenshot --pid 1234 --out app.png
 - Replace the PID and handle with values returned by your queries. Handles expire when the target restarts or the element is collected.
 - Input commands also accept `--automation-id` for exact, case-sensitive targeting.
 - Use `wpflens help` or `wpflens <command> --help` for details.
+
+After attaching, record actions and assertions through WpfLens. Stop the recording
+with a new `.cs` path to export each step as editable C#. The script launches the
+executable named by `WPF_TEST_APP` and closes it after replay. Run it with .NET SDK 10 or later. [Sample replay](samples/Replay.cs)
+
+```powershell
+wpflens record start --pid 1234
+# Perform the actions to record.
+wpflens record stop --pid 1234 --out .\Replay.cs
+$env:WPF_TEST_APP = 'C:\Apps\SampleWpfApp.exe'
+dotnet run --file .\Replay.cs
+```
+
+For JSON workflow replay, the default timeout and its ceiling are both 120 seconds.
+To allow five minutes, set the ceiling for the target's Windows user and request
+five minutes for the individual run.
+
+```powershell
+[Environment]::SetEnvironmentVariable('WPFLENS_MAX_REPLAY_TIMEOUT_MS', '300000', 'User')
+wpflens replay --pid 1234 --file workflow.json --timeout 300000
+```
 
 ## Updating
 

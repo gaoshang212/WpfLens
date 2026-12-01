@@ -93,11 +93,58 @@ public class WorkflowTests
     }
 
     [Fact]
-    public void Refuses_to_export_active_or_empty_recordings()
+    public void Script_exports_typed_steps_with_escaped_values_and_scoped_selectors()
     {
-        var active = () => WorkflowTestExporter.Export(new RecordingState { Active = true, Workflow = new RecordedWorkflow() }, "xunit");
+        var filter = new FindElementsRequest { PropertyFilter = new() { ["quote\""] = "line1\nline2" } };
+        var select = new ControlOperationRequest { Operation = "select", Items = [ItemLocator.ByKey("Id", "汉字")] };
+        var target = Selector("Orders");
+        target.Ancestor = Selector("Main");
+        var workflow = new RecordedWorkflow { Steps =
+        [
+            new() { Action = filter.RequestType, Root = target, Arguments = WorkflowCodec.Arguments(filter) },
+            new() { Action = select.RequestType, Target = target, Arguments = WorkflowCodec.Arguments(select) }
+        ] };
+        var state = new RecordingState { Workflow = workflow };
+        var files = WorkflowTestExporter.Export(state, "cs");
+        files.Keys.Should().Equal("Replay.cs");
+        var source = files["Replay.cs"];
+        source.Should().Be(WpfVisualTreeMcp.Automation.AutomationTestExporter.Export(state, "cs")["Replay.cs"]);
+        source.Should().Contain("Environment.GetEnvironmentVariable(\"WPF_TEST_APP\")")
+            .And.Contain("WpfApplication.LaunchAsync(")
+            .And.NotContain("--app").And.NotContain("--working-directory").And.NotContain("--pid");
+        source.Should().Contain("await app.FindElementsAsync(new ElementQuery")
+            .And.Contain(".SelectItemsAsync([ItemLocator.ByKey(\"Id\", \"汉字\")])")
+            .And.Contain("ancestor: await Element(").And.Contain("root: await Element(")
+            .And.Contain("[\"quote\\\"\"] = \"line1\\nline2\"")
+            .And.NotContain("Step(").And.NotContain("ReplayAsync(").And.NotContain("RecordedWorkflow").And.NotContain("workflow.json");
+    }
+
+    [Theory]
+    [InlineData("ClickElement", """{"clickType":"right","x":1,"y":2}""", ".ClickAsync(kind: ClickKind.Right, position: new LocalPoint(1, 2))")]
+    [InlineData("Drag", """{"options":{"button":"right","durationMs":600,"startX":6,"startY":7}}""", ".DragToAsync(await Element(")]
+    [InlineData("TouchGesture", """{"options":{"gesture":"rotate","angleDegrees":-90,"radius":40}}""", """.TouchAsync("rotate", new TouchSettings { Radius = 40 }, angleDegrees: -90)""")]
+    [InlineData("MousePointer", """{"options":{"action":"scroll","delta":-120,"horizontal":true}}""", ".ScrollAsync(-120, horizontal: true)")]
+    [InlineData("ControlOperation", """{"operation":"grid_edit","row":{"keyProperty":"Id","keyValue":"42"},"column":{"bindingPath":"Title"},"value":"updated"}""",
+        """.AsDataGrid().RowByKey("Id", "42").CellByBinding("Title").SetTextAsync("updated")""")]
+    [InlineData("ControlOperation", """{"operation":"tree_select","path":[{"text":"Root"},{"index":2}]}""",
+        """.AsTreeView().NodeBy(ItemLocator.ByText("Root"), ItemLocator.At(2)).SelectAsync()""")]
+    public void Script_emits_gestures_and_control_operations_as_sdk_calls(string action, string arguments, string call)
+    {
+        using var json = JsonDocument.Parse(arguments);
+        var step = new WorkflowStep { Action = action, Target = Selector("Source"), Arguments = json.RootElement.Clone() };
+        if (action == "Drag") step.Destination = Selector("Destination");
+        var script = WorkflowTestExporter.Export(new RecordingState { Workflow = new() { Steps = [step] } }, "cs")["Replay.cs"];
+        script.Should().Contain(call).And.NotContain("ReplayAsync(");
+    }
+
+    [Theory]
+    [InlineData("xunit")]
+    [InlineData("cs")]
+    public void Refuses_to_export_active_or_empty_recordings(string format)
+    {
+        var active = () => WorkflowTestExporter.Export(new RecordingState { Active = true, Workflow = new RecordedWorkflow() }, format);
         active.Should().Throw<InvalidOperationException>().WithMessage("*Stop recording*");
-        var empty = () => WorkflowTestExporter.Export(new RecordingState { Workflow = new RecordedWorkflow() }, "xunit");
+        var empty = () => WorkflowTestExporter.Export(new RecordingState { Workflow = new RecordedWorkflow() }, format);
         empty.Should().Throw<ArgumentException>();
     }
 }

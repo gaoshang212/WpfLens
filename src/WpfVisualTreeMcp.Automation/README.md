@@ -2,7 +2,7 @@
 
 The WpfLens C# SDK package retains the `WpfVisualTreeMcp.Automation` namespace
 and assembly name for compatibility with upstream source. Install
-`WpfLens.Automation` 0.24.0 from NuGet.
+`WpfLens.Automation` 0.25.0 from NuGet.
 
 Write C# tests against running Windows WPF applications. The package includes the
 Inspector, x64/x86 native bootstrapper and x86 injection helper. It talks directly
@@ -211,6 +211,15 @@ await app.StopRecordingAsync();
 var files = await app.ExportTestAsync(); // filename -> file contents; write to a new directory
 ```
 
+`app.ReplayAsync(workflow)` defaults to 120 seconds. For a five-minute deadline,
+set `WPFLENS_MAX_REPLAY_TIMEOUT_MS=300000` in the target process or its Windows
+user environment, then call `await app.ReplayAsync(workflow, timeoutMs: 300000)`.
+
+For a single editable C# file, use `(await app.ExportTestAsync("cs"))["Replay.cs"]`
+after stopping. Save the source as `Replay.cs`, set `WPF_TEST_APP` to the target
+executable path, and run `dotnet run --file Replay.cs` with .NET SDK 10 or later.
+The script launches the app, executes the recorded SDK calls and closes it after replay.
+
 Exported xUnit tests reference this package, start a fresh app using `WPF_TEST_APP`,
 attach, replay and terminate only that test-owned process. C# property waits and
 custom predicates run in the test process and are not serialized into recordings;
@@ -222,7 +231,7 @@ property subscriptions remain C# test setup/teardown, not recorded workflow step
 Install from nuget.org in your test project:
 
 ```powershell
-dotnet add YourTests.csproj package WpfLens.Automation --version 0.24.0
+dotnet add YourTests.csproj package WpfLens.Automation --version 0.25.0
 ```
 
 The Inspector and native bootstrapper are included. Cross-architecture injection

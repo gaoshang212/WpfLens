@@ -183,19 +183,22 @@ public class AutomationIdTests
         await responses;
     }
 
-    [Fact]
-    public async Task Replay_without_mode_switch_or_other_new_actions_needs_no_capability_probe()
+    [Theory]
+    [InlineData(ReplayRequest.DefaultTimeoutMs)]
+    [InlineData(int.MaxValue)]
+    public async Task Replay_without_mode_switch_or_other_new_actions_sends_deadline_without_a_capability_probe(int timeoutMs)
     {
         using var pipe = Pipe();
         var response = Reply(pipe, envelope =>
         {
             envelope.type.Should().Be("Replay");
+            envelope.data.GetProperty("timeoutMs").GetInt32().Should().Be(timeoutMs);
             return new ReplayResponse { Result = new ReplayResult { Success = true, CompletedSteps = 1 } };
         });
         var workflow = new RecordedWorkflow { Steps = new() {
             new WorkflowStep { Action = "FindElements", Arguments = WorkflowCodec.Arguments(new FindElementsRequest { TypeName = "Button" }) }
         } };
-        (await Bridge().ReplayAsync(workflow)).CompletedSteps.Should().Be(1);
+        (await Bridge().ReplayAsync(workflow, timeoutMs)).CompletedSteps.Should().Be(1);
         await response;
     }
 

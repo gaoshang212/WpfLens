@@ -88,9 +88,24 @@ replay; inspection remains available. While recording, recordable queries also
 use the interaction gate to preserve step order.
 
 Version 1 supports a linear sequence of 1–100 steps, up to 512 KiB of serialized
-JSON, and a cooperative replay deadline of 1–120 seconds. Selector lookup is
-bounded to 10000 elements and two seconds. Export formats are `xunit` (default)
-and `json`; there are no branches, loops or arbitrary script steps.
+JSON, and a cooperative replay deadline of at least one second. Selector lookup is
+bounded to 10000 elements and two seconds. Export formats are `xunit` (default),
+`json` and `cs`.
+
+The requested timeout and its ceiling both default to 120000 ms. To allow a
+five-minute replay, set the ceiling for the Windows user that runs the target,
+then pass the duration to the replay command.
+
+```powershell
+[Environment]::SetEnvironmentVariable('WPFLENS_MAX_REPLAY_TIMEOUT_MS', '300000', 'User')
+wpflens replay --pid 5678 --file workflow.json --timeout 300000
+```
+
+The Inspector reads the ceiling before each replay. A value in the target
+process environment takes precedence over the Windows user setting. Use an
+integer from 1000 through 2147483647 (milliseconds). For MCP, pass
+`timeout_ms=300000`. For the SDK, pass `timeoutMs: 300000` to `ReplayAsync`.
+If you lower the ceiling below 120000 ms, pass a timeout within the new limit.
 
 ```powershell
 wpflens record start --pid 1234 --name "Save form"
@@ -103,8 +118,35 @@ wpflens replay --pid 5678 --file workflow.json
 ```
 
 CLI replay and assertions return exit code 1 on failure. `get-recording --out`
-requires a new file; `export-test --out` requires a new or empty directory.
+requires a new file. For `xunit` and `json`, `export-test --out` requires a new or empty directory.
 Without `--out`, export returns the file-name/content map as JSON.
+
+### Record to a single C# file
+
+Start a recording on the attached process and issue actions through WpfLens.
+On stop, supply a new `.cs` file path. Each recorded action becomes a C# step
+with editable parameters and selectors. For example, against SampleWpfApp:
+
+```powershell
+wpflens record start --pid 1234
+wpflens set-text --pid 1234 --automation-id user.name --text Alice
+wpflens assert --pid 1234 --automation-id user.name --property Text --expected Alice
+wpflens record stop --pid 1234 --out Replay.cs
+$env:WPF_TEST_APP = 'C:\Apps\SampleWpfApp.exe'
+dotnet run --file .\Replay.cs
+```
+
+Use .NET SDK 10 or later to run the script. For an already stopped recording,
+use `wpflens export-test --pid 1234 --format cs --out Replay.cs`.
+The MCP equivalent `wpf_export_test(format="cs")` returns a single `Replay.cs` entry.
+Each recorded action becomes an executable SDK call such as `SetTextAsync`,
+`ClickAsync` or `AssertPropertyAsync`, in recording order. You can edit, move
+or remove individual calls before running the script.
+Text selectors in C# scripts use the SDK's case-insensitive substring search.
+The script requires exactly one matching element before it performs the action.
+
+The exported script starts the executable named by `WPF_TEST_APP` and closes it
+after replay. The [sample script](../samples/Replay.cs) uses the same startup.
 
 ## Verification
 

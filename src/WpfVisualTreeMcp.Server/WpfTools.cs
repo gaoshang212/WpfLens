@@ -48,11 +48,11 @@ public class WpfTools
     }
 
     [McpServerTool]
-    [Description("Replay a versioned workflow against the attached app, resolving fresh unique selectors. Changes app state; stop recording first. Explicit waits handle async UI changes. Stops at first failure without rollback; failedStep is one-based. Physical actions need an interactive desktop. Deadline max 120 seconds; queries stay available, other mutations are rejected.")]
-    public Task<ReplayResult> WpfReplay(RecordedWorkflow workflow, int timeout_ms = 120000) => _ipcBridge.ReplayAsync(workflow, timeout_ms);
+    [Description("Replay a versioned workflow against the attached app, resolving fresh unique selectors. Changes app state; stop recording first. Explicit waits handle async UI changes. Stops at first failure without rollback; failedStep is one-based. Physical actions need an interactive desktop. Timeout defaults to 120000 ms; the Inspector reads its ceiling from WPFLENS_MAX_REPLAY_TIMEOUT_MS (default 120000). Queries stay available, other mutations are rejected.")]
+    public Task<ReplayResult> WpfReplay(RecordedWorkflow workflow, int timeout_ms = ReplayRequest.DefaultTimeoutMs) => _ipcBridge.ReplayAsync(workflow, timeout_ms);
 
     [McpServerTool]
-    [Description("Export a stopped recording as file-name/content pairs: xunit (default) produces a runnable .NET 8 test project plus workflow.json; json returns only workflow.json. Save these files to a new directory, set WPF_TEST_APP and WPFINSPECT_PATH, then dotnet test. Tests start a fresh app. Explicit recorded assertions verify outcomes.")]
+    [Description("Export a stopped recording as file-name/content pairs. The default xunit format returns a .NET 8 test project and workflow.json. The cs format returns Replay.cs with editable C# steps. The json format returns only workflow.json.")]
     public async Task<object> WpfExportTest(string format = "xunit")
     {
         try { return new { files = WorkflowTestExporter.Export(await _ipcBridge.RecordAsync("status"), format) }; }

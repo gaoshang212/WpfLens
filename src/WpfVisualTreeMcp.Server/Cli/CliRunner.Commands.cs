@@ -43,9 +43,17 @@ public static partial class CliRunner
 
     private static async Task<int> RunRecordAsync(string[] args, CliArgs cli, ProcessManager processManager, NamedPipeBridge bridge)
     {
-        await AttachAsync(processManager, cli, false);
         var action = cli.GetStringOrNull("action") ?? (args.Length > 1 && !args[1].StartsWith('-') ? args[1] : "status");
-        WriteJson(await bridge.RecordAsync(action, cli.GetStringOrNull("name")), cli);
+        var output = GetExportPath(cli);
+        if (output != null)
+        {
+            if (action != "stop") throw new ArgumentException("--out is available on record stop.");
+            ValidateScriptPath(output);
+        }
+        await AttachAsync(processManager, cli, false);
+        var state = await bridge.RecordAsync(action, cli.GetStringOrNull("name"));
+        if (output == null) WriteJson(state, cli);
+        else await WriteScriptAsync(output, WorkflowTestExporter.Export(state, "cs")["Replay.cs"], cli);
         return 0;
     }
 
@@ -82,21 +90,25 @@ public static partial class CliRunner
         var workflow = IpcSerializer.Deserialize<RecordedWorkflow>(await File.ReadAllTextAsync(path)) ?? throw new ArgumentException("Workflow JSON is required.");
         WorkflowCodec.Validate(workflow);
         await AttachAsync(processManager, cli, false);
-        var result = await bridge.ReplayAsync(workflow, cli.GetInt("timeout", 120000));
+        var result = await bridge.ReplayAsync(workflow, cli.GetInt("timeout", ReplayRequest.DefaultTimeoutMs));
         WriteJson(result, cli);
         return result.Success ? 0 : 1;
     }
 
     private static async Task<int> RunExportTestAsync(CliArgs cli, ProcessManager processManager, NamedPipeBridge bridge)
     {
+        var format = cli.GetString("format", "xunit");
+        var output = GetExportPath(cli);
+        if (format == "cs" && output != null) ValidateScriptPath(output);
         await AttachAsync(processManager, cli, false);
-        var files = WorkflowTestExporter.Export(await bridge.RecordAsync("status"), cli.GetString("format", "xunit"));
-        var directory = cli.GetStringOrNull("out");
-        if (directory == null)
+        var files = WorkflowTestExporter.Export(await bridge.RecordAsync("status"), format);
+        if (output == null)
             WriteJson(new { files }, cli);
+        else if (format == "cs")
+            await WriteScriptAsync(output, files["Replay.cs"], cli);
         else
         {
-            var fullPath = Path.GetFullPath(directory);
+            var fullPath = Path.GetFullPath(output);
             if (Directory.Exists(fullPath) && Directory.EnumerateFileSystemEntries(fullPath).Any())
                 throw new ArgumentException("Export directory must be new or empty.");
             Directory.CreateDirectory(fullPath);
@@ -110,6 +122,30 @@ public static partial class CliRunner
         }
 
         return 0;
+    }
+
+    private static string? GetExportPath(CliArgs cli) => cli.Flags.Contains("out")
+        ? throw new ArgumentException("--out requires a path.") : cli.GetStringOrNull("out");
+
+    private static void ValidateScriptPath(string path)
+    {
+        if (!string.Equals(Path.GetExtension(path), ".cs", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Specify a new .cs file for the script.");
+    }
+
+    private static async Task WriteScriptAsync(string output, string script, CliArgs cli)
+    {
+        var path = Path.GetFullPath(output);
+        var directory = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temporary = Path.Combine(directory.FullName, Path.GetRandomFileName());
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (var writer = new StreamWriter(stream)) await writer.WriteAsync(script);
+            File.Move(temporary, path);
+        }
+        finally { File.Delete(temporary); }
+        WriteJson(new { path, files = new[] { Path.GetFileName(path) } }, cli);
     }
 
     private static async Task<int> RunReportAsync(CliArgs cli, ProcessManager processManager, NamedPipeBridge bridge)

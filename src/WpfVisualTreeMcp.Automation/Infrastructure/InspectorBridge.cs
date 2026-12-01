@@ -55,11 +55,11 @@ public partial class InspectorBridge : IIpcBridge
         return response.State;
     }
 
-    public async Task<ReplayResult> ReplayAsync(RecordedWorkflow workflow, int timeoutMs = 120000)
+    public async Task<ReplayResult> ReplayAsync(RecordedWorkflow workflow, int timeoutMs = ReplayRequest.DefaultTimeoutMs)
     {
         try { Shared.WorkflowCodec.Validate(workflow); }
         catch (ArgumentException ex) { throw CreateException(ex.Message); }
-        if (timeoutMs is < 1000 or > 120000) throw CreateException("Replay timeout must be between 1000 and 120000 ms.");
+        if (timeoutMs < ReplayRequest.MinimumTimeoutMs) throw CreateException($"Replay timeout must be at least {ReplayRequest.MinimumTimeoutMs} ms.");
         await EnsureCapabilitiesAsync(EnsureConnected().ProcessId,
             pointer: workflow.Steps.Any(step => step.Action == "MousePointer" ||
                 step.Action == "ClickElement" && (step.Arguments.TryGetProperty("x", out _) || step.Arguments.TryGetProperty("y", out _))),
@@ -838,7 +838,7 @@ public partial class InspectorBridge : IIpcBridge
         await using var writer = new StreamWriter(pipe, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
         await writer.WriteLineAsync(IpcSerializer.SerializeRequest(request)).ConfigureAwait(false);
         using var read = CancellationTokenSource.CreateLinkedTokenSource(_cancellation.Value);
-        read.CancelAfter(request is ReplayRequest replay ? TimeSpan.FromMilliseconds(replay.TimeoutMs + 15000) : _requestTimeout);
+        read.CancelAfter(request is ReplayRequest replay ? TimeSpan.FromMilliseconds((long)replay.TimeoutMs + 15000) : _requestTimeout);
         var json = await reader.ReadLineAsync(read.Token).ConfigureAwait(false);
         if (string.IsNullOrEmpty(json)) return new TResponse { Success = false, Error = "Empty response from inspector" };
         return IpcSerializer.DeserializeResponse<TResponse>(json) ?? new TResponse { Success = false, Error = "Failed to parse response" };

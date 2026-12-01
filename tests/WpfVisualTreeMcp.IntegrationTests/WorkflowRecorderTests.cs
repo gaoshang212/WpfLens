@@ -7,6 +7,30 @@ namespace WpfVisualTreeMcp.IntegrationTests;
 
 public class WorkflowRecorderTests
 {
+    [Theory]
+    [InlineData(null, 120000)]
+    [InlineData("1000", 1000)]
+    [InlineData("300000", 300000)]
+    [InlineData("2147483647", int.MaxValue)]
+    public void Accepts_replay_deadlines_up_to_the_configured_ceiling(string? ceiling, int timeoutMs)
+    {
+        InspectorService.ValidateReplayTimeout(timeoutMs, ceiling);
+    }
+
+    [Theory]
+    [InlineData(null, 120001)]
+    [InlineData("300000", 300001)]
+    [InlineData("60000", 120000)]
+    [InlineData("300000", 999)]
+    [InlineData("999", 1000)]
+    [InlineData("300s", 1000)]
+    [InlineData("2147483648", 1000)]
+    public void Rejects_invalid_replay_ceilings_or_deadlines(string? ceiling, int timeoutMs)
+    {
+        Action validate = () => InspectorService.ValidateReplayTimeout(timeoutMs, ceiling);
+        validate.Should().Throw<ArgumentException>().WithMessage("*WPFLENS_MAX_REPLAY_TIMEOUT_MS*");
+    }
+
     [Fact]
     public void Enforces_capacity_before_performing_the_next_operation_and_preserves_exportable_recording()
     {

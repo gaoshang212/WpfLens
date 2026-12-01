@@ -122,12 +122,16 @@ jobs:
       with:
         name: ${{ inputs.server-artifact }}
         path: publish/server
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ inputs.packages-artifact }}
+        path: artifacts/packages
     - name: Test published injection (x64 and x86)
       shell: pwsh
       run: ./scripts/Test-Injection.ps1 -ServerDirectory ./publish/server
     - name: Test framework, architecture and screenshot matrix
       shell: pwsh
-      run: ./tests/run-integration-tests.ps1 -ServerDirectory ./publish/server
+      run: ./tests/run-integration-tests.ps1 -ServerDirectory ./publish/server -PackagesDirectory ./artifacts/packages
     - uses: actions/download-artifact@v4
       if: inputs.bundle-artifact != ''
       with:
@@ -143,7 +147,7 @@ jobs:
         $matrix = Get-ChildItem ./TestResults -Directory -Filter 'matrix-*' | Select-Object -First 1
         if (-not $matrix) { throw 'Integration matrix samples are missing' }
         $sample = Join-Path $matrix.FullName 'samples/net8.0-windows/x64/AutoInjection/SampleWpfApp.exe'
-        python ./scripts/test_workflow.py --server ./artifacts/mcpb-full/extracted/server/WpfVisualTreeMcp.Server.exe --sample $sample
+        python ./scripts/test_workflow.py --server ./artifacts/mcpb-full/extracted/server/WpfVisualTreeMcp.Server.exe --sample $sample --packages ./artifacts/packages
         if ($LASTEXITCODE -ne 0) { throw 'MCPB workflow test failed' }
     - name: Upload desktop diagnostics
       if: always()

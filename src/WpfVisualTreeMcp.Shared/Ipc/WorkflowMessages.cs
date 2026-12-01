@@ -16,9 +16,11 @@ public class RecordResponse : IpcResponse
 
 public class ReplayRequest : IpcRequest
 {
+    public const int DefaultTimeoutMs = 120_000;
+    public const int MinimumTimeoutMs = 1_000;
     public override string RequestType => "Replay";
     public RecordedWorkflow Workflow { get; set; } = new();
-    public int TimeoutMs { get; set; } = 120000;
+    public int TimeoutMs { get; set; } = DefaultTimeoutMs;
 }
 
 public class ReplayResponse : IpcResponse

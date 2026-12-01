@@ -14,7 +14,7 @@ public interface IIpcBridge
     Task<PropertySubscription> ObservePropertyAsync(string elementHandle, string propertyName);
     Task UnwatchPropertyAsync(string watchId);
     Task<RecordingState> RecordAsync(string action, string? name = null);
-    Task<ReplayResult> ReplayAsync(RecordedWorkflow workflow, int timeoutMs = 120000);
+    Task<ReplayResult> ReplayAsync(RecordedWorkflow workflow, int timeoutMs = ReplayRequest.DefaultTimeoutMs);
     Task<string?> AssertElementAsync(string elementHandle, string propertyName, string expectedValue);
     Task<DiagnosticReport> ReportAsync(string? rootHandle, int maxElements, int maxDepth, int maxFindings);
 

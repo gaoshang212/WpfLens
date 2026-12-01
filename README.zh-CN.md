@@ -116,7 +116,7 @@ MCP 服务提供 39 个工具，与 CLI 共用同一引擎。名称及用途见 
 ## C# 测试 SDK
 
 ```powershell
-dotnet add package WpfLens.Automation --version 0.24.0
+dotnet add package WpfLens.Automation --version 0.25.0
 ```
 
 ```csharp
@@ -149,6 +149,26 @@ wpflens screenshot --pid 1234 --out app.png
 - 将 PID 和句柄替换为实际查询结果。目标重启或元素被回收后，句柄会失效。
 - 输入命令也支持 `--automation-id`，采用区分大小写的精确匹配。
 - 运行 `wpflens help` 或 `wpflens <命令> --help` 查看详情。
+
+要把录制的操作保存为可编辑的 C# 步骤，在附加应用后执行以下命令。录制器收集通过 WpfLens 发出的操作、等待和断言。
+
+```powershell
+wpflens record start --pid 1234
+wpflens set-text --pid 1234 --automation-id user.name --text Alice
+wpflens assert --pid 1234 --automation-id user.name --property Text --expected Alice
+wpflens record stop --pid 1234 --out .\Replay.cs
+$env:WPF_TEST_APP = 'C:\Apps\SampleWpfApp.exe'
+dotnet run --file .\Replay.cs
+```
+
+使用 .NET SDK 10 或更高版本运行导出的脚本。脚本会启动 `WPF_TEST_APP` 指定的程序，按顺序执行每一步 C# 操作，结束时关闭程序。[查看示例](samples/Replay.cs)
+
+使用 `wpflens replay` 回放工作流 JSON 时，默认超时和上限都是 120 秒。以下示例将当前 Windows 用户的上限调为 5 分钟，并为这次回放申请 5 分钟。
+
+```powershell
+[Environment]::SetEnvironmentVariable('WPFLENS_MAX_REPLAY_TIMEOUT_MS', '300000', 'User')
+wpflens replay --pid 1234 --file workflow.json --timeout 300000
+```
 
 ## 更新
 

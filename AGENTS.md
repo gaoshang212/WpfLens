@@ -140,7 +140,7 @@ Target WPF Application (.NET Framework)
 - Pipe name format: `wpf_inspector_{pid}`
 - Connection timeout: 5 seconds
 - Request timeout: 30 seconds
-- Replay uses its explicit 1–120-second deadline plus 15 seconds of IPC headroom.
+- Replay defaults to 120 seconds with 15 seconds of IPC headroom. The Inspector reads the maximum from `WPFLENS_MAX_REPLAY_TIMEOUT_MS` in the target process environment, falling back to the Windows user setting and then 120000 ms.
 - Recording state belongs to the target Inspector, persists across one-shot CLI
   calls and uses the interaction gate for recordable calls. Replay holds the gate
   for the sequence while leaving other inspection queries available. It yields
