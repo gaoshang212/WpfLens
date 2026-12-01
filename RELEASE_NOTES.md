@@ -1,3 +1,27 @@
+# WpfLens 0.25.0
+
+## Workflow replay
+
+- Save a recording with `wpflens record stop --pid <id> --out Replay.cs`.
+  To export a stopped recording, use `wpflens export-test --pid <id> --format cs`,
+  `wpf_export_test(format="cs")` or the SDK's `ExportTestAsync("cs")`.
+  Edit the generated C# steps, set `WPF_TEST_APP` to the target executable and
+  run `dotnet run --file Replay.cs` with .NET SDK 10 or later.
+- To allow a five-minute JSON workflow replay, set
+  `WPFLENS_MAX_REPLAY_TIMEOUT_MS` to `300000` in the target process or its
+  Windows user environment, then pass `--timeout 300000` to `wpflens replay`.
+  MCP accepts `timeout_ms` and the C# SDK accepts `timeoutMs`. The default
+  per-run timeout remains 120 seconds.
+
+## Installation
+
+```powershell
+dotnet tool install --global WpfLens.Mcp --version 0.25.0
+dotnet add package WpfLens.Automation --version 0.25.0
+```
+
+---
+
 # WpfLens 0.24.0
 
 Attach to a running .NET 6 WPF application on Windows x86 or x64 through MCP,

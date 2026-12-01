@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-01
+
+### Added
+
+- Export a recorded workflow as an editable, single-file C# program from the
+  CLI, MCP or C# SDK. Each recorded step becomes an SDK call. Run the script
+  with .NET SDK 10 or later.
+- Set `WPFLENS_MAX_REPLAY_TIMEOUT_MS` to allow JSON workflow replays longer
+  than 120 seconds. The CLI, MCP and C# SDK still request 120 seconds by default.
+
 ## [0.24.0] - 2026-11-27
 
 ### Added
