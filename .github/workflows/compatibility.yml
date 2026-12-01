@@ -133,6 +133,11 @@ jobs:
       with:
         name: ${{ inputs.bundle-artifact }}
         path: artifacts/mcpb-full
+    - uses: actions/download-artifact@v4
+      if: inputs.bundle-artifact != ''
+      with:
+        name: ${{ inputs.packages-artifact }}
+        path: artifacts/packages
     - name: Test MCPB workflow
       if: inputs.bundle-artifact != ''
       shell: pwsh
@@ -143,7 +148,7 @@ jobs:
         $matrix = Get-ChildItem ./TestResults -Directory -Filter 'matrix-*' | Select-Object -First 1
         if (-not $matrix) { throw 'Integration matrix samples are missing' }
         $sample = Join-Path $matrix.FullName 'samples/net8.0-windows/x64/AutoInjection/SampleWpfApp.exe'
-        python ./scripts/test_workflow.py --server ./artifacts/mcpb-full/extracted/server/WpfVisualTreeMcp.Server.exe --sample $sample
+        python ./scripts/test_workflow.py --server ./artifacts/mcpb-full/extracted/server/WpfVisualTreeMcp.Server.exe --sample $sample --packages ./artifacts/packages
         if ($LASTEXITCODE -ne 0) { throw 'MCPB workflow test failed' }
     - name: Upload desktop diagnostics
       if: always()

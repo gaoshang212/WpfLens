@@ -12,6 +12,7 @@ import subprocess
 import time
 import uuid
 
+from test_automation_package import write_nuget_config
 from test_injection import McpClient, value
 
 
@@ -19,11 +20,20 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--server", type=Path, required=True)
     parser.add_argument("--sample", type=Path, required=True)
+    parser.add_argument("--packages", type=Path, help="Restore WpfLens.Automation from a local NuGet feed")
     parser.add_argument("--gestures", action="store_true")
     args = parser.parse_args()
     server, sample_path = args.server.resolve(), args.sample.resolve()
     work = Path(__file__).resolve().parents[1] / "TestResults" / ("workflow-" + uuid.uuid4().hex)
     work.mkdir(parents=True)
+    environment = {**os.environ, "WPF_TEST_APP": str(sample_path)}
+    if args.packages is not None:
+        packages = args.packages.resolve()
+        if not any(packages.glob("WpfLens.Automation.*.nupkg")):
+            parser.error(f"No WpfLens.Automation package in {packages}")
+        write_nuget_config(work, packages, dependency_cache=None)
+        environment["RestoreConfigFile"] = str(work / "NuGet.Config")
+        environment["NUGET_PACKAGES"] = str(work / "nuget-cache")
     sample = subprocess.Popen([str(sample_path)], env={**os.environ, "WPFLENS_MAX_REPLAY_TIMEOUT_MS": "300000"})
     client = None
 
@@ -198,7 +208,6 @@ def main():
             client = None
         sample.terminate()
         sample.wait(timeout=10)
-        environment = {**os.environ, "WPF_TEST_APP": str(sample_path)}
         replay = subprocess.run(["dotnet", "run", "--file", str(script)], cwd=work, env=environment,
                                 capture_output=True, text=True, encoding="utf-8", timeout=240)
         assert replay.returncode == 0 and "Replay completed." in replay.stdout, replay.stdout + replay.stderr
