@@ -211,6 +211,10 @@ await app.StopRecordingAsync();
 var files = await app.ExportTestAsync(); // filename -> file contents; write to a new directory
 ```
 
+`app.ReplayAsync(workflow)` defaults to 120 seconds. For a five-minute deadline,
+set `WPFLENS_MAX_REPLAY_TIMEOUT_MS=300000` in the target process or its Windows
+user environment, then call `await app.ReplayAsync(workflow, timeoutMs: 300000)`.
+
 For a single editable C# file, use `(await app.ExportTestAsync("cs"))["Replay.cs"]`
 after stopping. Save the source as `Replay.cs`, set `WPF_TEST_APP` to the target
 executable path, and run `dotnet run --file Replay.cs` with .NET SDK 10 or later.

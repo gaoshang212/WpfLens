@@ -90,7 +90,7 @@ public static partial class CliRunner
         var workflow = IpcSerializer.Deserialize<RecordedWorkflow>(await File.ReadAllTextAsync(path)) ?? throw new ArgumentException("Workflow JSON is required.");
         WorkflowCodec.Validate(workflow);
         await AttachAsync(processManager, cli, false);
-        var result = await bridge.ReplayAsync(workflow, cli.GetInt("timeout", 120000));
+        var result = await bridge.ReplayAsync(workflow, cli.GetInt("timeout", ReplayRequest.DefaultTimeoutMs));
         WriteJson(result, cli);
         return result.Success ? 0 : 1;
     }

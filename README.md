@@ -164,6 +164,15 @@ $env:WPF_TEST_APP = 'C:\Apps\SampleWpfApp.exe'
 dotnet run --file .\Replay.cs
 ```
 
+For JSON workflow replay, the default timeout and its ceiling are both 120 seconds.
+To allow five minutes, set the ceiling for the target's Windows user and request
+five minutes for the individual run.
+
+```powershell
+[Environment]::SetEnvironmentVariable('WPFLENS_MAX_REPLAY_TIMEOUT_MS', '300000', 'User')
+wpflens replay --pid 1234 --file workflow.json --timeout 300000
+```
+
 ## Updating
 
 ```powershell

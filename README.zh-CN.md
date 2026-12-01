@@ -163,6 +163,13 @@ dotnet run --file .\Replay.cs
 
 使用 .NET SDK 10 或更高版本运行导出的脚本。脚本会启动 `WPF_TEST_APP` 指定的程序，按顺序执行每一步 C# 操作，结束时关闭程序。[查看示例](samples/Replay.cs)
 
+使用 `wpflens replay` 回放工作流 JSON 时，默认超时和上限都是 120 秒。以下示例将当前 Windows 用户的上限调为 5 分钟，并为这次回放申请 5 分钟。
+
+```powershell
+[Environment]::SetEnvironmentVariable('WPFLENS_MAX_REPLAY_TIMEOUT_MS', '300000', 'User')
+wpflens replay --pid 1234 --file workflow.json --timeout 300000
+```
+
 ## 更新
 
 ```powershell

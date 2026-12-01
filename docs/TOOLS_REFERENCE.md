@@ -88,9 +88,24 @@ replay; inspection remains available. While recording, recordable queries also
 use the interaction gate to preserve step order.
 
 Version 1 supports a linear sequence of 1–100 steps, up to 512 KiB of serialized
-JSON, and a cooperative replay deadline of 1–120 seconds. Selector lookup is
+JSON, and a cooperative replay deadline of at least one second. Selector lookup is
 bounded to 10000 elements and two seconds. Export formats are `xunit` (default),
 `json` and `cs`.
+
+The requested timeout and its ceiling both default to 120000 ms. To allow a
+five-minute replay, set the ceiling for the Windows user that runs the target,
+then pass the duration to the replay command.
+
+```powershell
+[Environment]::SetEnvironmentVariable('WPFLENS_MAX_REPLAY_TIMEOUT_MS', '300000', 'User')
+wpflens replay --pid 5678 --file workflow.json --timeout 300000
+```
+
+The Inspector reads the ceiling before each replay. A value in the target
+process environment takes precedence over the Windows user setting. Use an
+integer from 1000 through 2147483647 (milliseconds). For MCP, pass
+`timeout_ms=300000`. For the SDK, pass `timeoutMs: 300000` to `ReplayAsync`.
+If you lower the ceiling below 120000 ms, pass a timeout within the new limit.
 
 ```powershell
 wpflens record start --pid 1234 --name "Save form"

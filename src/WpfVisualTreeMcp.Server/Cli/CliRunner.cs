@@ -312,7 +312,8 @@ TYPICAL WORKFLOW
         ["assert"] = "assert --pid <id> (--handle H | --automation-id ID [--root H]) --property P --expected V\n"
                       + "  Compare a dependency-property value exactly (invariant string; {null} for null).\n"
                       + "  Exits 1 on mismatch. Successful assertions are recorded while recording is active.",
-        ["replay"] = "replay --pid <id> --file workflow.json [--timeout 1000-120000]\n"
+        ["replay"] = "replay --pid <id> --file workflow.json [--timeout MS]\n"
+                      + "  Timeout defaults to 120000 ms (minimum 1000). Set WPFLENS_MAX_REPLAY_TIMEOUT_MS for the target process or Windows user to change the ceiling.\n"
                       + "  Resolve fresh selectors and execute sequentially. Stop recording first.\n"
                       + "  Exits 1 at the first failure, with its one-based step index. No rollback.\n"
                       + "  Include explicit waits/assertions; physical input requires an interactive desktop.",

@@ -24,7 +24,7 @@ def main():
     server, sample_path = args.server.resolve(), args.sample.resolve()
     work = Path(__file__).resolve().parents[1] / "TestResults" / ("workflow-" + uuid.uuid4().hex)
     work.mkdir(parents=True)
-    sample = subprocess.Popen([str(sample_path)])
+    sample = subprocess.Popen([str(sample_path)], env={**os.environ, "WPFLENS_MAX_REPLAY_TIMEOUT_MS": "300000"})
     client = None
 
     def cli(*arguments):
@@ -45,6 +45,10 @@ def main():
             for name, required in (("wpf_scroll", "delta"), ("wpf_touch_gesture", "gesture"), ("wpf_set_text", "text")):
                 assert required in schemas[name]["required"], name
             assert value(client.tool("wpf_attach", process_id=sample.pid, auto_inject=True))["success"]
+            probe = {"schemaVersion": 1, "steps": [{"action": "FindElements", "arguments": {"elementName": "ClearButton"}}]}
+            assert value(client.tool("wpf_replay", workflow=probe, timeout_ms=300000))["success"]
+            over_limit = client.tool("wpf_replay", workflow=probe, timeout_ms=300001)
+            assert over_limit.get("isError") and "300000" in over_limit["content"][0]["text"], over_limit
             invalid_cli = subprocess.run([str(server), "send-keys", "--pid", str(sample.pid), "--keys", "Enter", "--automation-id"],
                                          capture_output=True, text=True, encoding="utf-8", timeout=30)
             assert invalid_cli.returncode != 0 and "requires a value" in invalid_cli.stdout, invalid_cli.stdout

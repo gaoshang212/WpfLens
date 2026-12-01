@@ -98,18 +98,32 @@ public partial class InspectorService
         };
     }
 
+    private const string ReplayTimeoutSetting = "WPFLENS_MAX_REPLAY_TIMEOUT_MS";
+
     private async Task<IpcResponse> HandleReplayAsync(JsonElement data)
     {
         var request = IpcSerializer.DeserializeRequestData<ReplayRequest>(data)!;
         WorkflowCodec.Validate(request.Workflow);
-        if (request.TimeoutMs < 1000 || request.TimeoutMs > 120000)
-            throw new ArgumentException("Replay timeout must be between 1000 and 120000 ms.");
+        var configuredMax = Environment.GetEnvironmentVariable(ReplayTimeoutSetting)
+            ?? Environment.GetEnvironmentVariable(ReplayTimeoutSetting, EnvironmentVariableTarget.User);
+        ValidateReplayTimeout(request.TimeoutMs, configuredMax);
         if (_recorder.Active) throw new InvalidOperationException("Stop recording before replaying a workflow.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_inputShutdown.Token);
         timeout.CancelAfter(request.TimeoutMs);
         var result = await ReplayStepsAsync(request.Workflow, timeout.Token).ConfigureAwait(false);
         return new ReplayResponse { RequestId = request.RequestId, Result = result };
     }
+
+    internal static void ValidateReplayTimeout(int timeoutMs, string? configuredMax)
+    {
+        int max = ReplayRequest.DefaultTimeoutMs;
+        if (configuredMax != null && (!int.TryParse(configuredMax, NumberStyles.None, CultureInfo.InvariantCulture, out max)
+            || max < ReplayRequest.MinimumTimeoutMs))
+            throw new ArgumentException($"{ReplayTimeoutSetting} must be an integer between {ReplayRequest.MinimumTimeoutMs} and {int.MaxValue} ms.");
+        if (timeoutMs < ReplayRequest.MinimumTimeoutMs || timeoutMs > max)
+            throw new ArgumentException($"Replay timeout must be between {ReplayRequest.MinimumTimeoutMs} and {max} ms ({ReplayTimeoutSetting}).");
+    }
+
     private async Task<ReplayResult> ReplayStepsAsync(RecordedWorkflow workflow, CancellationToken token)
     {
         var result = new ReplayResult();
