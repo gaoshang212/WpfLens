@@ -9,7 +9,7 @@ namespace WpfVisualTreeMcp.Inspector;
 internal sealed class BackgroundInput : IBackgroundInput
 {
     private readonly InputSession _session = new();
-    public IntPtr Window { get; }
+    public IntPtr Window { get; private set; }
 
     public BackgroundInput(IntPtr window)
     {
@@ -23,9 +23,19 @@ internal sealed class BackgroundInput : IBackgroundInput
 
     public void Bind() => Check(_session.BindWindow(Window, MouseMode.DirectInput, KeyboardMode.DirectInput), "bind");
 
-    public void VerifyForeground()
+    public void SwitchWindow(IntPtr window)
     {
-        if (!IsWindow(Window) || !IsWindowVisible(Window) || IsIconic(Window))
+        ValidateWindow(window);
+        if (!_session.SwitchWindow(window))
+            throw new InvalidOperationException("Gosf background input failed to switch the target window.");
+        Window = window;
+    }
+
+    public void VerifyForeground() => ValidateWindow(Window);
+
+    private static void ValidateWindow(IntPtr window)
+    {
+        if (!IsWindow(window) || !IsWindowVisible(window) || IsIconic(window))
             throw new InvalidOperationException("Background input requires a visible, non-minimized WPF window.");
     }
 
@@ -62,12 +72,14 @@ internal sealed class BackgroundInput : IBackgroundInput
 
     public void Click(string kind)
     {
-        var button = kind == "right" ? "right" : "left";
-        try
+        if (kind == "double")
         {
-            if (kind == "double") Check(_session.DoubleClick(ParseButton(button)), "double click");
-            else Press(button);
+            VerifyForeground();
+            Check(_session.DoubleClick(MouseButton.Left), "double click");
+            return;
         }
+        var button = kind == "right" ? "right" : "left";
+        try { Press(button); }
         finally { Release(button); }
     }
 

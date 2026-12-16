@@ -75,13 +75,16 @@ same running PID and retry. If release still fails, report the error. The bindin
 across callers and persists across queries, idle time and disconnects.
 For CLI cleanup, use `set-input-mode --pid <id> --mode foreground`.
 
-Use one visible, non-minimized WPF HWND on the Inspector UI thread. End the binding
-before targeting another HWND or switching to physical input. Background touch,
+Keep `background` when targeting a visible, non-minimized WPF window in the same
+process on the Inspector UI thread. Pass an element in the new window to the next
+input command. WpfLens calls `InputSession.SwitchWindow` when the existing binding
+needs to move to that window. Background touch,
 native hosts and separate popup HWNDs are not implemented; cross-window background
 drags and background OLE DragDrop.DoDragDrop are not implemented. OLE attempts are cancelled and the triggering input fails. Report that limit without falling back to foreground
 input. The target's manual input is restricted while bound; other apps remain usable.
-Each successful switch adds a `SetInputMode` step to the workflow, even if no input
-follows. All recordings use `schemaVersion` 1. Screen captures are omitted.
+While recording, each successful explicit mode change adds a `SetInputMode` step.
+During replay, background input follows each step's target element across windows.
+All recordings use `schemaVersion` 1. Screen captures are omitted.
 
 ## Connection failures
 
@@ -103,6 +106,9 @@ For an available CLI fallback, use `help` or `<command> --help`. Mouse and touch
 
 Background input and recorded `SetInputMode` steps require server and Inspector
 v0.23.0 or newer. The v0.23.0 server exposes 39 MCP tools.
+If an older Inspector reports that the existing background session must end
+before targeting a different window, set the same PID to `foreground` to release
+the binding, then set it back to `background` before retrying.
 
 Independent context-menu/submenu search roots require Inspector v0.22.0 or newer.
 On an older Inspector, an empty menu search does not establish that the menu is

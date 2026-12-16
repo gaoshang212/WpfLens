@@ -10,6 +10,7 @@ internal interface IBackgroundInput : IMouseInput, IDisposable
 {
     IntPtr Window { get; }
     void Bind();
+    void SwitchWindow(IntPtr window);
     void Click(string kind);
     void Wheel(int delta, bool horizontal);
     void SendKeys(byte[] modifiers, byte key);
@@ -53,9 +54,8 @@ internal sealed class BackgroundInputSession
     internal IBackgroundInput Acquire(IntPtr window)
     {
         EnsureCleanupSucceeded();
-        if (Current != null && Current.Window != window)
-            throw new InvalidOperationException("End the existing background session before targeting a different window.");
         if (Current == null) CreateBinding(window);
+        else if (Current.Window != window) Current.SwitchWindow(window);
         return Current!;
     }
 

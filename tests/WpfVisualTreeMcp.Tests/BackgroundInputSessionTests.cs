@@ -26,14 +26,18 @@ public class BackgroundInputSessionTests
     }
 
     [Fact]
-    public void Different_window_and_foreground_input_cannot_repurpose_a_live_binding()
+    public void Different_windows_reuse_one_binding_without_switching_input_mode()
     {
+        var second = new IntPtr(456);
         var input = FakeInput(123);
         var session = new BackgroundInputSession(_ => input.Object);
+        session.SetMode(InputModes.Background);
         session.Acquire(new IntPtr(123));
-        ((Action)(() => session.Acquire(new IntPtr(456)))).Should().Throw<InvalidOperationException>();
+        session.Acquire(second).Should().BeSameAs(input.Object);
+        session.Mode.Should().Be(InputModes.Background);
+        input.Verify(i => i.Bind(), Times.Once);
+        input.Verify(i => i.SwitchWindow(second), Times.Once);
         ((Action)session.EnsureForegroundAllowed).Should().Throw<InvalidOperationException>();
-        session.Current.Should().BeSameAs(input.Object);
         input.Verify(i => i.Dispose(), Times.Never);
     }
 
