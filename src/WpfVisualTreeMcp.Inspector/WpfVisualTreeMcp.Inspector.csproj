@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Gosf.Input.Automation" Version="0.2.0" GeneratePathProperty="true" />
+    <PackageReference Include="Gosf.Input.Automation" Version="0.3.2" GeneratePathProperty="true" />
     <ProjectReference Include="..\WpfVisualTreeMcp.Shared\WpfVisualTreeMcp.Shared.csproj" />
     <InternalsVisibleTo Include="WpfVisualTreeMcp.IntegrationTests" />
   </ItemGroup>

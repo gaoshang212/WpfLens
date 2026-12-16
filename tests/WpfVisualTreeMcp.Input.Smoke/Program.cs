@@ -293,6 +293,8 @@ internal static class Program
         Check(cursor.X == after.X && cursor.Y == after.Y, $"Desktop cursor changed: ({cursor.X},{cursor.Y}) -> ({after.X},{after.Y}).");
     }
 
+    [DllImport("user32.dll")] private static extern uint GetDoubleClickTime();
+
     private static async Task ExerciseBackground(Dictionary<string, string> handles)
     {
         await Send(new MousePointerRequest { Options = new MousePointerOptions {
@@ -302,10 +304,20 @@ internal static class Program
         Check(await Ui(() => ((Button)((StackPanel)_target.Content).Children[0]).IsMouseOver), "Hover was lost between commands.");
         await Send(new ClickElementRequest { ElementHandle = handles["Button"], Physical = true });
         Check(await Ui(() => _clicks == 1), "Background click was not delivered.");
-        await Send(new ClickElementRequest { ElementHandle = handles["Button"], ClickType = "double" });
-        Check(await Ui(() => _doubleClicks == 1), "Background double click failed.");
+        await Task.Delay((int)GetDoubleClickTime() + 50);
+        var button = await Ui(() => (Button)((StackPanel)_target.Content).Children[0]);
+        int releases = 0;
+        void CountRelease(object sender, System.Windows.Input.MouseButtonEventArgs e) => releases++;
+        await Ui(() => { button.PreviewMouseUp += CountRelease; return true; });
+        try
+        {
+            await Send(new ClickElementRequest { ElementHandle = handles["Button"], ClickType = "double" });
+            Check(await Ui(() => _doubleClicks == 1 && releases == 2), "Unexpected double-click or release count.");
+        }
+        finally { await Ui(() => { button.PreviewMouseUp -= CountRelease; return true; }); }
         await Ui(() => { _clicks = 1; return true; });
         await ExerciseBackgroundText(handles);
+        await ExerciseBackgroundWindowSwitchAsync();
         await ExerciseBackgroundDrag(handles);
     }
 
@@ -315,6 +327,32 @@ internal static class Program
         Check(await Ui(() => _text.Text == "后台🙂"), "Background Unicode replacement failed.");
         await Send(new SendKeysRequest { ElementHandle = handles["Text"], Keys = "Ctrl+A" });
         Check(await Ui(() => _text.SelectionLength == _text.Text.Length), "Background Ctrl+A failed.");
+    }
+
+    private static async Task ExerciseBackgroundWindowSwitchAsync()
+    {
+        var other = await Ui(() =>
+        {
+            var close = Id(new Button { Content = "Close" }, "CloseOther");
+            var window = new Window { Title = "Input smoke second target", Content = close, Owner = _target,
+                Left = 100, Top = 100, Width = 260, Height = 160, ShowActivated = false };
+            window.Activated += (_, _) => _activations++;
+            close.Click += (_, _) => window.Close();
+            window.Show();
+            return window;
+        });
+        var workflow = new RecordedWorkflow { Steps = new()
+        {
+            new WorkflowStep { Action = "SetInputMode", Arguments = JsonSerializer.SerializeToElement(new { mode = "background" }) },
+            new WorkflowStep { Action = "ClickElement", Target = new ElementSelector { AutomationId = "CloseOther", TypeName = typeof(Button).FullName! },
+                Arguments = JsonSerializer.SerializeToElement(new { physical = true }) },
+            new WorkflowStep { Action = "SetText", Target = new ElementSelector { AutomationId = "Text", TypeName = typeof(TextBox).FullName! },
+                Arguments = JsonSerializer.SerializeToElement(new { text = "back in main", physical = true }) }
+        } };
+        var replayed = await Send(new ReplayRequest { Workflow = workflow, TimeoutMs = 10000 });
+        Check(replayed.GetProperty("result").GetProperty("success").GetBoolean(), "Background window switch replay failed: " + replayed);
+        Check(await Ui(() => !other.IsVisible && _text.Text == "back in main"), "Replay did not close the second window and return to the main window.");
+        Console.WriteLine("PASS: background replay switched windows and continued after the bound window closed.");
     }
 
     private static async Task ExerciseBackgroundDrag(Dictionary<string, string> handles)

@@ -192,24 +192,28 @@ public partial class InspectorService
     }
 
     private Task ObserveBackgroundWindowAsync(IBackgroundInput input, CancellationToken token) =>
-        _backgroundSource != null ? Task.CompletedTask : OnDispatcher(() =>
+        OnDispatcher(() =>
         {
-            if (_backgroundSource != null) return true;
-            _backgroundSource = HwndSource.FromHwnd(input.Window) ?? throw new InvalidOperationException("Background window disappeared.");
-            _backgroundClosed = (_, _) => QueueBackgroundCleanup(input);
-            _backgroundSource.Disposed += _backgroundClosed;
+            var source = HwndSource.FromHwnd(input.Window) ?? throw new InvalidOperationException("Background window disappeared.");
+            if (ReferenceEquals(source, _backgroundSource)) return true;
+            if (_backgroundSource != null) _backgroundSource.Disposed -= _backgroundClosed;
+            _backgroundSource = source;
+            _backgroundClosed = (_, _) => QueueBackgroundCleanup(source);
+            source.Disposed += _backgroundClosed;
             return true;
         }, token);
 
-    private void QueueBackgroundCleanup(IBackgroundInput? expected = null)
+    private void QueueBackgroundCleanup(HwndSource? expected = null)
     {
         _ = Task.Run(async () =>
         {
             await _interactionGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                if (expected != null && !ReferenceEquals(expected, _background.Current)) return;
+                // The input session may have switched windows while cleanup waited for the gate.
+                if (expected != null && !ReferenceEquals(expected, _backgroundSource)) return;
                 _background.End();
+                if (_backgroundSource != null) _backgroundSource.Disposed -= _backgroundClosed;
                 _backgroundSource = null;
                 _backgroundClosed = null;
             }

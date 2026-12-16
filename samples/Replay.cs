@@ -1,4 +1,4 @@
-#:package WpfLens.Automation@0.25.0
+#:package WpfLens.Automation@0.26.0
 #:property JsonSerializerIsReflectionEnabledByDefault=true
 
 using WpfVisualTreeMcp.Automation;

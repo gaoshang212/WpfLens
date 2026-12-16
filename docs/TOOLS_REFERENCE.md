@@ -18,7 +18,7 @@ and has no idle timeout. If disconnected, reattach to the same running PID and r
 the foreground call. Report any unresolved cleanup error.
 
 Read [input modes](INPUT_MODES.md) before background workflows for window limits,
-cleanup, recording and unsupported touch/popup/cross-window behavior.
+cleanup, recording and limits for touch, popups and cross-window drags.
 Successful switches are recorded as `SetInputMode` steps in the existing workflow format.
 Replay checks the Inspector's mode-switch capability when the workflow contains this action.
 Screenshots are omitted.

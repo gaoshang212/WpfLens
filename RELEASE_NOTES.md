@@ -1,3 +1,28 @@
+# WpfLens 0.26.0
+
+## Background input
+
+- Target a control in another visible WPF window on the same UI thread.
+  Background mouse and keyboard input switches to that window automatically,
+  including during workflow replay. Dragging between windows still requires
+  foreground input.
+- Background double-clicks use Gosf.Input.Automation 0.3.2 to deliver the
+  final button release even when a handler opens a modal dialog. If a
+  delayed OLE drag is cancelled after the double-click completes, the next
+  command is unaffected.
+
+Restart target applications that loaded an earlier Inspector before using
+these changes.
+
+## Installation
+
+```powershell
+dotnet tool install --global WpfLens.Mcp --version 0.26.0
+dotnet add package WpfLens.Automation --version 0.26.0
+```
+
+---
+
 # WpfLens 0.25.0
 
 ## Workflow replay

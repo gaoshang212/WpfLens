@@ -9,13 +9,12 @@ Background input requires WpfLens 0.23.0 or later. Run
 `wpflens set-input-mode --help` to confirm that the installed CLI lists
 both `foreground` and `background`.
 
+In this example, `SaveButton` and `SearchBox` are in different windows of the
+same process. Keep background mode active between the two commands.
+
 ```powershell
 wpflens set-input-mode --pid 1234 --mode background
 wpflens click --pid 1234 --automation-id SaveButton --physical
-wpflens move-mouse --pid 1234 --automation-id HoverButton
-wpflens set-input-mode --pid 1234 --mode foreground
-wpflens screenshot --pid 1234 --mode screen --out foreground.png
-wpflens set-input-mode --pid 1234 --mode background
 wpflens set-text --pid 1234 --automation-id SearchBox --physical --text 'Background input'
 wpflens set-input-mode --pid 1234 --mode foreground
 ```
@@ -28,7 +27,8 @@ In background mode, physical clicks and typing, coordinate clicks, double-clicks
 right-clicks, pointer movement, scrolling, dragging and keystrokes use background
 input. Default single clicks and text entry use UI Automation or the control's
 existing input path. Background keystrokes require an explicit element handle or
-AutomationId, regardless of desktop keyboard focus.
+AutomationId, regardless of desktop keyboard focus. A background left double-click returns
+success after the original window handles the final release.
 
 **MCP clients must release the target window's mouse and keyboard before returning
 control to the user.** After the last background action and verification, call
@@ -60,9 +60,10 @@ operating it manually. Other applications should continue receiving input normal
 The Inspector also attempts cleanup when the window is destroyed or the Inspector
 shuts down. If cleanup fails, it reports the error and blocks further input.
 
-End the current background session before targeting another HWND or using foreground
-physical input. Each completed input action releases the keys and mouse buttons it
-pressed, even while the binding stays active.
+When a background action targets another supported window in the same process,
+WpfLens calls `InputSession.SwitchWindow` to move the existing binding before
+sending input. This also applies during replay. Each completed action releases
+the keys and mouse buttons it pressed.
 
 ## Supported operations and limitations
 
@@ -72,7 +73,7 @@ pressed, even while the binding stays active.
 | Mouse drag | Supported within one WPF HWND, for example when dragging a slider thumb. A successful call confirms input delivery only. |
 | OLE drag and drop (`DragDrop.DoDragDrop`) | Foreground only. A background OLE call on the bound thread is cancelled. The input command that triggered it fails and runs cleanup. |
 | Hover and focus across commands | Preserved within the bound window. Application events can still change either state. |
-| Touch | Foreground physical touch only. Gosf 0.1.1 has no touch API. |
+| Touch | Foreground physical touch only. |
 | Drag across HWNDs | Foreground physical drags between windows in the same process only. |
 | `HwndHost`, separate popup HWNDs and windows on different UI threads | Unsupported. This includes popup menus hosted in a separate HWND. |
 | Minimized or hidden windows, ARM64 | Unsupported. |
@@ -100,8 +101,10 @@ the target retains the last mode set.
 
 ## Build from source
 
-Run `dotnet build WpfVisualTreeMcp.sln` to restore `Gosf.Input.Automation 0.1.1`
-from NuGet and build the solution. The server and SDK distributions include the
+Build with `Gosf.Input.Automation 0.3.2` available from a NuGet source.
+For a local Gosf build, add its package directory with
+`dotnet build WpfVisualTreeMcp.sln -p:RestoreAdditionalProjectSources=<package-directory>`.
+The server and SDK distributions include the
 dependency's managed assembly, x86 and x64 native libraries, and license.
 
 ## Validation

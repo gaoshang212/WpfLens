@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-16
+
+### Added
+
+- Background mouse and keyboard input follows the target element across
+  supported WPF windows in the same process, including during replay.
+
+### Fixed
+
+- Background double-clicks now release the left mouse button even when a
+  handler opens a modal dialog. A late OLE drag cancellation no longer
+  causes the next input command to fail.
+
+Restart target applications that loaded an earlier Inspector before using
+the new background input behavior.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added
